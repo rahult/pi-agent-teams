@@ -16,7 +16,7 @@ import { ensureWorktreeCwd, cleanupWorktrees } from "./worktree.js";
 import { ActivityTracker, TranscriptTracker } from "./activity-tracker.js";
 import { openInteractiveWidget } from "./teams-panel.js";
 import { isTeamDone } from "./teams-ui-shared.js";
-import { createTeamsWidget } from "./teams-widget.js";
+import { createTeamsWidget, renderCompactStatus } from "./teams-widget.js";
 import { resolveTeammateModelSelection, formatProviderModel } from "./model-policy.js";
 import { getTeamsStyleFromEnv, type TeamsStyle, formatMemberDisplayName, getTeamsStrings } from "./teams-style.js";
 import { DelegationTracker, pollLeaderInbox as pollLeaderInboxImpl } from "./leader-inbox.js";
@@ -206,7 +206,7 @@ export function runLeader(pi: ExtensionAPI): void {
 			);
 		}
 		await refreshTasks();
-		renderWidget();
+		renderStatus();
 	};
 
 	const stopAllTeammates = async (ctx: ExtensionContext, reason: string) => {
@@ -359,7 +359,7 @@ export function runLeader(pi: ExtensionAPI): void {
 					});
 
 					await refreshTasks();
-					renderWidget();
+					renderStatus();
 				}
 
 				if (ok) {
@@ -418,7 +418,7 @@ export function runLeader(pi: ExtensionAPI): void {
 					}
 
 					await refreshTasks();
-					renderWidget();
+					renderStatus();
 				}
 
 				const remediationTarget = sanitizeName(task?.owner ?? invocation.memberName ?? "");
@@ -447,7 +447,47 @@ export function runLeader(pi: ExtensionAPI): void {
 			});
 	};
 
-	const widgetFactory = createTeamsWidget({
+	const autoStopIdleAgents = process.env.PI_TEAMS_AUTO_STOP_IDLE === "1";
+
+	let autoStopTimer: NodeJS.Timeout | null = null;
+
+	const scheduleAutoStop = () => {
+		if (!autoStopIdleAgents || !currentCtx) return;
+		if (autoStopTimer) clearTimeout(autoStopTimer);
+		autoStopTimer = setTimeout(async () => {
+			autoStopTimer = null;
+			if (!currentCtx || !currentTeamId) return;
+			// Only auto-stop if team is done and there are idle agents
+			if (!isTeamDone(tasks, teammates)) return;
+			if (teammates.size === 0) return;
+			const idle = Array.from(teammates.values()).filter((t) => t.status === "idle");
+			if (idle.length === 0) return;
+			const strings = getTeamsStrings(style);
+			for (const [name, t] of teammates) {
+				if (t.status !== "idle") continue;
+				try {
+					teammateEventUnsubs.get(name)?.();
+				} catch {
+					// ignore
+				}
+				teammateEventUnsubs.delete(name);
+				tracker.reset(name);
+				transcriptTracker.reset(name);
+				const teamDir = getTeamDir(currentTeamId ?? currentTeamId);
+				const effectiveTlId = taskListId ?? currentTeamId ?? currentTeamId;
+				await unassignTasksForAgent(teamDir, effectiveTlId, name, "auto-stopped idle");
+				await setMemberStatus(teamDir, name, "offline", { meta: { autoStopped: true } });
+				await t.stop();
+			}
+			teammates.clear();
+			await refreshTasks();
+			hideStatus();
+			hideWidget();
+			currentCtx.ui.notify(`Auto-stopped ${idle.length} idle ${strings.memberTitle.toLowerCase()}(s). Team done.`, "info");
+		}, 10_000); // 10s grace period after team-done
+	};
+
+	const _widgetFactory = createTeamsWidget({
 		getTeammates: () => teammates,
 		getTracker: () => tracker,
 		getTasks: () => tasks,
@@ -489,28 +529,57 @@ export function runLeader(pi: ExtensionAPI): void {
 				autoDoneNotified = true;
 				currentCtx.ui.notify("All tasks completed. Use /team done to end the team session.", "info");
 			}
+			// Schedule auto-stop of idle agents when all tasks complete
+			scheduleAutoStop();
 		} else {
 			// Reset when work resumes (new tasks added, etc.)
 			autoDoneNotified = false;
+			// Cancel any pending auto-stop
+			if (autoStopTimer) {
+				clearTimeout(autoStopTimer);
+				autoStopTimer = null;
+			}
 		}
 	};
 
-	let widgetSuppressed = false;
+	let _widgetSuppressed = false;
 
-	const renderWidget = () => {
-		if (!currentCtx || widgetSuppressed) return;
-		// Component widget (more informative + styled). Re-setting it is also our "refresh" trigger.
-		currentCtx.ui.setWidget("pi-teams", widgetFactory);
+	const renderStatus = () => {
+		if (!currentCtx) return;
+		const status = renderCompactStatus(
+			{
+				getTeammates: () => teammates,
+				getTracker: () => tracker,
+				getTasks: () => tasks,
+				getTeamConfig: () => teamConfig,
+				getStyle: () => style,
+				isDelegateMode: () => delegateMode,
+				getActiveTeamId: () => currentTeamId,
+				getSessionTeamId: () => currentCtx?.sessionManager.getSessionId() ?? null,
+				getLeaderModel: () => {
+					const model = currentCtx?.model;
+					if (!model) return null;
+					return { provider: model.provider, modelId: model.id };
+			},
+		},
+		currentCtx.ui.theme ?? undefined,
+	);
+		currentCtx.ui.setStatus("pi-teams", status ?? undefined);
+	};
+
+	const hideStatus = () => {
+		if (!currentCtx) return;
+		currentCtx.ui.setStatus("pi-teams", undefined);
 	};
 
 	const hideWidget = () => {
-		widgetSuppressed = true;
+		_widgetSuppressed = true;
 		if (currentCtx) currentCtx.ui.setWidget("pi-teams", undefined);
 	};
 
 	const restoreWidget = () => {
-		widgetSuppressed = false;
-		renderWidget();
+		_widgetSuppressed = false;
+		renderStatus();
 	};
 
 	const spawnTeammate: SpawnTeammateFn = async (ctx, opts): Promise<SpawnTeammateResult> => {
@@ -559,11 +628,11 @@ export function runLeader(pi: ExtensionAPI): void {
 				ev.type === "tool_execution_end" ||
 				ev.type === "agent_end"
 			) {
-				renderWidget();
+				renderStatus();
 			}
 		});
 		teammateEventUnsubs.set(name, unsub);
-		renderWidget();
+		renderStatus();
 
 		// On crash/close, unassign tasks like Claude.
 		const leaderTeamId = teamId;
@@ -585,7 +654,7 @@ export function runLeader(pi: ExtensionAPI): void {
 				name,
 				`${formatMemberDisplayName(style, name)} ${getTeamsStrings(style).leftVerb}`,
 			).finally(() => {
-				void refreshTasks().finally(renderWidget);
+				void refreshTasks().finally(renderStatus);
 			});
 			void setMemberStatus(teamDir, name, "offline", { meta: { exitCode: code ?? undefined } });
 		});
@@ -681,7 +750,7 @@ export function runLeader(pi: ExtensionAPI): void {
 		});
 
 		await refreshTasks();
-		renderWidget();
+		renderStatus();
 
 		return {
 			ok: true,
@@ -734,7 +803,7 @@ export function runLeader(pi: ExtensionAPI): void {
 		taskListId = currentTeamId;
 		lastAttachClaimHeartbeatMs = 0;
 		// Clear any /team done suppression from a previous session.
-		widgetSuppressed = false;
+		_widgetSuppressed = false;
 		autoDoneNotified = false;
 
 		// Claude-style: a persisted team config file.
@@ -755,7 +824,7 @@ export function runLeader(pi: ExtensionAPI): void {
 		});
 
 		await refreshTasks();
-		renderWidget();
+		renderStatus();
 
 		stopLoops();
 		refreshTimer = setInterval(async () => {
@@ -765,7 +834,7 @@ export function runLeader(pi: ExtensionAPI): void {
 			try {
 				await heartbeatActiveAttachClaim(ctx);
 				await refreshTasks();
-				renderWidget();
+				renderStatus();
 			} finally {
 				refreshInFlight = false;
 			}
@@ -818,7 +887,7 @@ export function runLeader(pi: ExtensionAPI): void {
 		taskListId = currentTeamId;
 		lastAttachClaimHeartbeatMs = 0;
 		// Clear any /team done suppression — new session context.
-		widgetSuppressed = false;
+		_widgetSuppressed = false;
 		autoDoneNotified = false;
 
 		await ensureTeamConfig(getTeamDir(currentTeamId), {
@@ -829,7 +898,7 @@ export function runLeader(pi: ExtensionAPI): void {
 		});
 
 		await refreshTasks();
-		renderWidget();
+		renderStatus();
 
 		// Restart background refresh/poll loops for the new session.
 		refreshTimer = setInterval(async () => {
@@ -839,7 +908,7 @@ export function runLeader(pi: ExtensionAPI): void {
 			try {
 				await heartbeatActiveAttachClaim(ctx);
 				await refreshTasks();
-				renderWidget();
+				renderStatus();
 			} finally {
 				refreshInFlight = false;
 			}
@@ -913,7 +982,7 @@ export function runLeader(pi: ExtensionAPI): void {
 		getTracker: () => tracker,
 		getTeamConfig: () => teamConfig,
 		refreshTasks,
-		renderWidget,
+		renderStatus,
 		hideWidget,
 		stopAllTeammates: async (reason: string) => {
 			if (!currentCtx) return;
@@ -978,7 +1047,7 @@ export function runLeader(pi: ExtensionAPI): void {
 				});
 				if (!updated) return false;
 				await refreshTasks();
-				renderWidget();
+				renderStatus();
 				return true;
 			},
 			async unassignTask(taskId: string) {
@@ -992,7 +1061,7 @@ export function runLeader(pi: ExtensionAPI): void {
 				});
 				if (!updated) return false;
 				await refreshTasks();
-				renderWidget();
+				renderStatus();
 				return true;
 			},
 			async assignTask(taskId: string, ownerName: string) {
@@ -1015,7 +1084,7 @@ export function runLeader(pi: ExtensionAPI): void {
 				});
 
 				await refreshTasks();
-				renderWidget();
+				renderStatus();
 				return true;
 			},
 			getActiveTeamId() {
@@ -1082,7 +1151,7 @@ export function runLeader(pi: ExtensionAPI): void {
 				getTracker: () => tracker,
 				getTasks: () => tasks,
 				refreshTasks,
-				renderWidget,
+				renderStatus,
 				hideWidget,
 				restoreWidget,
 				getTaskListId: () => taskListId,

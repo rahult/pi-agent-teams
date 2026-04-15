@@ -14,9 +14,9 @@ export async function handleTeamSendCommand(opts: {
 	rest: string[];
 	teammates: Map<string, TeammateRpc>;
 	style: TeamsStyle;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, teammates, style, renderWidget } = opts;
+	const { ctx, rest, teammates, style, renderStatus } = opts;
 	const strings = getTeamsStrings(style);
 
 	const nameRaw = rest[0];
@@ -34,7 +34,7 @@ export async function handleTeamSendCommand(opts: {
 	if (t.status === "streaming") await t.followUp(msg);
 	else await t.prompt(msg);
 	ctx.ui.notify(`Sent to ${name}`, "info");
-	renderWidget();
+	renderStatus();
 }
 
 export async function handleTeamSteerCommand(opts: {
@@ -42,9 +42,9 @@ export async function handleTeamSteerCommand(opts: {
 	rest: string[];
 	teammates: Map<string, TeammateRpc>;
 	style: TeamsStyle;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, teammates, style, renderWidget } = opts;
+	const { ctx, rest, teammates, style, renderStatus } = opts;
 	const strings = getTeamsStrings(style);
 
 	const nameRaw = rest[0];
@@ -61,7 +61,7 @@ export async function handleTeamSteerCommand(opts: {
 	}
 	await t.steer(msg);
 	ctx.ui.notify(`Steering sent to ${name}`, "info");
-	renderWidget();
+	renderStatus();
 }
 
 export async function handleTeamDmCommand(opts: {

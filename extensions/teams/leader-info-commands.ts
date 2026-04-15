@@ -16,9 +16,9 @@ export async function handleTeamListCommand(opts: {
 	getTracker: () => ActivityTracker;
 	style: TeamsStyle;
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, teammates, getTeamConfig, getTracker, style, refreshTasks, renderWidget } = opts;
+	const { ctx, teammates, getTeamConfig, getTracker, style, refreshTasks, renderStatus } = opts;
 	const strings = getTeamsStrings(style);
 
 	await refreshTasks();
@@ -34,7 +34,7 @@ export async function handleTeamListCommand(opts: {
 
 	if (names.size === 0) {
 		ctx.ui.notify(`No ${strings.memberTitle.toLowerCase()}s`, "info");
-		renderWidget();
+		renderStatus();
 		return;
 	}
 
@@ -54,7 +54,7 @@ export async function handleTeamListCommand(opts: {
 	}
 
 	ctx.ui.notify(lines.join("\n"), "info");
-	renderWidget();
+	renderStatus();
 }
 
 export async function handleTeamIdCommand(opts: {

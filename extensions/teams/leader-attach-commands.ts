@@ -29,7 +29,7 @@ export async function handleTeamAttachCommand(opts: {
 	setStyle: (style: TeamsStyle) => void;
 	setTaskListId: (id: string) => void;
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 	restoreWidget: () => void;
 }): Promise<void> {
 	const {
@@ -186,7 +186,7 @@ export async function handleTeamDetachCommand(opts: {
 	setActiveTeamId: (teamId: string) => void;
 	setTaskListId: (id: string) => void;
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 	restoreWidget: () => void;
 }): Promise<void> {
 	const { ctx, defaultTeamId, teammates, getActiveTeamId, setActiveTeamId, setTaskListId, refreshTasks, restoreWidget } = opts;

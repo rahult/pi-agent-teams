@@ -25,15 +25,15 @@ export async function handleTeamDelegateCommand(opts: {
 	rest: string[];
 	getDelegateMode: () => boolean;
 	setDelegateMode: (next: boolean) => void;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, getDelegateMode, setDelegateMode, renderWidget } = opts;
+	const { ctx, rest, getDelegateMode, setDelegateMode, renderStatus } = opts;
 	const arg = rest[0];
 	if (arg === "on") setDelegateMode(true);
 	else if (arg === "off") setDelegateMode(false);
 	else setDelegateMode(!getDelegateMode());
 	ctx.ui.notify(`Delegate mode ${getDelegateMode() ? "ON" : "OFF"}`, "info");
-	renderWidget();
+	renderStatus();
 }
 
 export async function handleTeamStyleCommand(opts: {
@@ -43,9 +43,9 @@ export async function handleTeamStyleCommand(opts: {
 	getStyle: () => TeamsStyle;
 	setStyle: (next: TeamsStyle) => void;
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, teamDir, getStyle, setStyle, refreshTasks, renderWidget } = opts;
+	const { ctx, rest, teamDir, getStyle, setStyle, refreshTasks, renderStatus } = opts;
 	const argRaw = rest[0];
 	if (!argRaw) {
 		ctx.ui.notify(
@@ -145,7 +145,7 @@ export async function handleTeamStyleCommand(opts: {
 	setStyle(next);
 	await setTeamStyle(teamDir, next);
 	await refreshTasks();
-	renderWidget();
+	renderStatus();
 	ctx.ui.notify(`Teams style set to ${next}`, "info");
 }
 
@@ -156,10 +156,10 @@ export async function handleTeamCleanupCommand(opts: {
 	teammates: Map<string, TeammateRpc>;
 	refreshTasks: () => Promise<void>;
 	getTasks: () => TeamTask[];
-	renderWidget: () => void;
+	renderStatus: () => void;
 	style: TeamsStyle;
 }): Promise<void> {
-	const { ctx, rest, teamId, teammates, refreshTasks, getTasks, renderWidget, style } = opts;
+	const { ctx, rest, teamId, teammates, refreshTasks, getTasks, renderStatus, style } = opts;
 	const strings = getTeamsStrings(style);
 
 	const flags = rest.filter((a) => a.startsWith("--"));
@@ -238,7 +238,7 @@ export async function handleTeamCleanupCommand(opts: {
 	}
 
 	await refreshTasks();
-	renderWidget();
+	renderStatus();
 }
 
 export async function handleTeamShutdownCommand(opts: {
@@ -254,9 +254,9 @@ export async function handleTeamShutdownCommand(opts: {
 	stopAllTeammates: (ctx: ExtensionContext, reason: string) => Promise<void>;
 	refreshTasks: () => Promise<void>;
 	getTasks: () => TeamTask[];
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, teamId, teammates, getTeamConfig, leadName, style, getCurrentCtx, getActiveTeamId, stopAllTeammates, refreshTasks, getTasks, renderWidget } = opts;
+	const { ctx, rest, teamId, teammates, getTeamConfig, leadName, style, getCurrentCtx, getActiveTeamId, stopAllTeammates, refreshTasks, getTasks, renderStatus } = opts;
 	const strings = getTeamsStrings(style);
 	const nameRaw = rest[0];
 
@@ -397,7 +397,7 @@ export async function handleTeamShutdownCommand(opts: {
 		});
 	}
 
-	renderWidget();
+	renderStatus();
 	const members = `${strings.memberTitle.toLowerCase()}s`;
 	ctx.ui.notify(formatTeamsTemplate(strings.teamEndedAllStopped, { members, count: String(activeNames.size) }), "info");
 }
@@ -411,9 +411,9 @@ export async function handleTeamPruneCommand(opts: {
 	refreshTasks: () => Promise<void>;
 	getTasks: () => TeamTask[];
 	style: TeamsStyle;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, teamId, teammates, getTeamConfig, refreshTasks, getTasks, style, renderWidget } = opts;
+	const { ctx, rest, teamId, teammates, getTeamConfig, refreshTasks, getTasks, style, renderStatus } = opts;
 	const strings = getTeamsStrings(style);
 
 	const flags = rest.filter((a) => a.startsWith("--"));
@@ -434,7 +434,7 @@ export async function handleTeamPruneCommand(opts: {
 	const members = (cfg?.members ?? []).filter((m) => m.role === "worker");
 	if (!members.length) {
 		ctx.ui.notify(`No ${strings.memberTitle.toLowerCase()}s to prune`, "info");
-		renderWidget();
+		renderStatus();
 		return;
 	}
 
@@ -464,7 +464,7 @@ export async function handleTeamPruneCommand(opts: {
 	}
 
 	await refreshTasks();
-	renderWidget();
+	renderStatus();
 	ctx.ui.notify(
 		pruned.length
 			? `Pruned ${pruned.length} stale ${strings.memberTitle.toLowerCase()}(s): ${pruned.join(", ")}`
@@ -482,9 +482,9 @@ export async function handleTeamStopCommand(opts: {
 	style: TeamsStyle;
 	refreshTasks: () => Promise<void>;
 	getTasks: () => TeamTask[];
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, teamId, teammates, leadName, style, refreshTasks, getTasks, renderWidget } = opts;
+	const { ctx, rest, teamId, teammates, leadName, style, refreshTasks, getTasks, renderStatus } = opts;
 
 	const nameRaw = rest[0];
 	const reason = rest.slice(1).join(" ").trim();
@@ -526,7 +526,7 @@ export async function handleTeamStopCommand(opts: {
 	if (taskId) msg += ` (task #${taskId})`;
 	if (!t) msg += " (mailbox only)";
 	ctx.ui.notify(msg, "warning");
-	renderWidget();
+	renderStatus();
 }
 
 /**
@@ -648,9 +648,9 @@ export async function handleTeamKillCommand(opts: {
 	style: TeamsStyle;
 	taskListId: string | null;
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
-	const { ctx, rest, teamId, teammates, taskListId, leadName: _leadName, style, refreshTasks, renderWidget } = opts;
+	const { ctx, rest, teamId, teammates, taskListId, leadName: _leadName, style, refreshTasks, renderStatus } = opts;
 	const strings = getTeamsStrings(style);
 
 	const nameRaw = rest[0];
@@ -675,7 +675,7 @@ export async function handleTeamKillCommand(opts: {
 
 	ctx.ui.notify(`${formatMemberDisplayName(style, name)} ${strings.killedVerb} (SIGTERM)`, "warning");
 	await refreshTasks();
-	renderWidget();
+	renderStatus();
 }
 
 const DEFAULT_GC_MAX_AGE_HOURS = 24;

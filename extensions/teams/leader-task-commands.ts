@@ -38,7 +38,7 @@ export async function handleTeamTaskCommand(opts: {
 	setTaskListId: (id: string) => void;
 	getTasks: () => TeamTask[];
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 }): Promise<void> {
 	const {
 		ctx,
@@ -50,7 +50,7 @@ export async function handleTeamTaskCommand(opts: {
 		setTaskListId,
 		getTasks,
 		refreshTasks,
-		renderWidget,
+		renderStatus,
 	} = opts;
 
 	const [taskSub, ...taskRest] = rest;
@@ -108,7 +108,7 @@ export async function handleTeamTaskCommand(opts: {
 				"info",
 			);
 			await refreshTasks();
-			renderWidget();
+			renderStatus();
 			return;
 		}
 
@@ -140,7 +140,7 @@ export async function handleTeamTaskCommand(opts: {
 
 			ctx.ui.notify(`Assigned task #${updated.id} to ${formatMemberDisplayName(style, owner)}`, "info");
 			await refreshTasks();
-			renderWidget();
+			renderStatus();
 			return;
 		}
 
@@ -164,7 +164,7 @@ export async function handleTeamTaskCommand(opts: {
 
 			ctx.ui.notify(`Unassigned task #${updated.id}`, "info");
 			await refreshTasks();
-			renderWidget();
+			renderStatus();
 			return;
 		}
 
@@ -249,7 +249,7 @@ export async function handleTeamTaskCommand(opts: {
 
 					ctx.ui.notify(`Added dependency: #${taskId} depends on #${depId}`, "info");
 					await refreshTasks();
-					renderWidget();
+					renderStatus();
 					return;
 				}
 
@@ -269,7 +269,7 @@ export async function handleTeamTaskCommand(opts: {
 
 					ctx.ui.notify(`Removed dependency: #${taskId} no longer depends on #${depId}`, "info");
 					await refreshTasks();
-					renderWidget();
+					renderStatus();
 					return;
 				}
 
@@ -391,7 +391,7 @@ export async function handleTeamTaskCommand(opts: {
 			}
 
 			await refreshTasks();
-			renderWidget();
+			renderStatus();
 			return;
 		}
 
@@ -423,7 +423,7 @@ export async function handleTeamTaskCommand(opts: {
 			await ensureTeamConfig(teamDir, { teamId, taskListId: newId, leadName, style });
 			ctx.ui.notify(`Task list ID set to: ${newId}`, "info");
 			await refreshTasks();
-			renderWidget();
+			renderStatus();
 			return;
 		}
 
