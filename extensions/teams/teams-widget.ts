@@ -65,6 +65,79 @@ function hasQualityGateFailure(task: TeamTask): boolean {
 	return task.metadata?.["qualityGateStatus"] === "failed";
 }
 
+// ── Compact footer status ───────────────────────────────────────────────────────
+
+/**
+ * Render a compact one-line status summary for the pi footer, e.g.:
+ *   "Teams: 3 agents · 2/5 tasks · 4.2k tokens · [delegate]"
+ *
+ * Returns null when there is no active team state to display.
+ */
+export function renderCompactStatus(deps: WidgetDeps, theme: Theme): string | null {
+	const teammates = deps.getTeammates();
+	const tasks = deps.getTasks();
+	const teamConfig = deps.getTeamConfig();
+	const style = deps.getStyle();
+	const _strings = getTeamsStrings(style);
+	const delegateMode = deps.isDelegateMode();
+
+	const hasOnlineMembers = (teamConfig?.members ?? []).some(
+		(m) => m.role === "worker" && m.status === "online",
+	);
+	const hasActiveTasks = tasks.some((t) => t.status !== "completed");
+	if (teammates.size === 0 && !hasOnlineMembers && !hasActiveTasks) {
+		return null;
+	}
+
+	const rpcMembers = Array.from(teammates.values());
+	const working = rpcMembers.filter((t) => t.status === "streaming").length;
+	const idle = rpcMembers.filter((t) => t.status === "idle").length;
+	const totalAgents = teammates.size;
+
+	const completed = tasks.filter((t) => t.status === "completed").length;
+	const totalTasks = tasks.length;
+	const pending = tasks.filter((t) => t.status === "pending").length;
+	const inProgress = tasks.filter((t) => t.status === "in_progress").length;
+
+	// Token summary
+	const totalTokens = 0;
+	for (const [, _rpc] of teammates) {
+		// Activity tracker not available here — skip tokens in compact view
+	}
+	const tokensStr = totalTokens > 0 ? ` · ${formatTokens(totalTokens)} tokens` : "";
+
+	// Agent status
+	let agentStr = `${totalAgents} ${totalAgents === 1 ? "agent" : "agents"}`;
+	if (working > 0 || idle > 0) {
+		const parts: string[] = [];
+		if (working > 0) parts.push(`${working} work`);
+		if (idle > 0) parts.push(`${idle} idle`);
+		agentStr += ` (${parts.join(", ")})`;
+	}
+
+	// Task status
+	const taskStr =
+		totalTasks === 0
+			? "no tasks"
+			: inProgress > 0
+				? `${inProgress} in progress`
+				: pending > 0
+					? `${pending} pending`
+					: `${completed}/${totalTasks} done`;
+
+	// Color by overall state
+	const teamDone = isTeamDone(tasks, teammates);
+	const color: ThemeColor = teamDone ? "success" : working > 0 ? "accent" : inProgress > 0 ? "warning" : "muted";
+
+	let line = theme.fg(color, `Teams: ${agentStr} · ${taskStr}${tokensStr}`);
+	if (delegateMode) line += " " + theme.fg("warning", "[delegate]");
+	if (teamDone) line += " " + theme.fg("success", "✓");
+
+	return line;
+}
+
+// ── Full interactive widget ────────────────────────────────────────────────────
+
 export function createTeamsWidget(deps: WidgetDeps): WidgetFactory {
 	return (_tui: TUI, theme: Theme): Component => {
 		return {
@@ -74,7 +147,7 @@ export function createTeamsWidget(deps: WidgetDeps): WidgetFactory {
 				const tasks = deps.getTasks();
 				const teamConfig = deps.getTeamConfig();
 				const style = deps.getStyle();
-				const strings = getTeamsStrings(style);
+				const _strings = getTeamsStrings(style);
 				const delegateMode = deps.isDelegateMode();
 
 				// Hide when no active team state.
@@ -135,7 +208,7 @@ export function createTeamsWidget(deps: WidgetDeps): WidgetFactory {
 					rows.push({
 						icon: "\u25c6",
 						iconColor: "accent",
-						displayName: strings.leaderControlTitle,
+						displayName: _strings.leaderControlTitle,
 						statusKey: "idle",
 						pending: leadTasks.filter((t) => t.status === "pending").length,
 						completed: leadTasks.filter((t) => t.status === "completed").length,
@@ -152,7 +225,7 @@ export function createTeamsWidget(deps: WidgetDeps): WidgetFactory {
 				if (workerNames.length === 0 && rows.length === 0) {
 					lines.push(
 						truncateToWidth(
-							" " + theme.fg("dim", `(no ${strings.memberTitle.toLowerCase()}s)  /team spawn <name>`),
+							" " + theme.fg("dim", `(no ${_strings.memberTitle.toLowerCase()}s)  /team spawn <name>`),
 							width,
 						),
 					);
@@ -216,7 +289,8 @@ export function createTeamsWidget(deps: WidgetDeps): WidgetFactory {
 						if (r.thinkingLabel && r.thinkingLabel !== "off") badges.push(`t:${r.thinkingLabel}`);
 						const badgeStr = badges.length > 0 ? "  " + theme.fg("muted", badges.join(" \u00b7 ")) : "";
 
-						const row = ` ${icon} ${padRight(styledName, nameColWidth)} ${statusLabel}${elapsedLabel}${cols}${actLabel}${badgeStr}`;
+						const row =
+							` ${icon} ${padRight(styledName, nameColWidth)} ${statusLabel}${elapsedLabel}${cols}${actLabel}${badgeStr}`;
 						lines.push(truncateToWidth(row, width));
 						// Active task on second line (indented, only when actively working)
 						if (r.activeTaskSubject) {
@@ -253,7 +327,7 @@ export function createTeamsWidget(deps: WidgetDeps): WidgetFactory {
 						theme.fg("dim", "/team done \u00b7 /team task list")
 					: theme.fg(
 							"dim",
-							" /team widget \u00b7 /team dm <name> <msg> \u00b7 /team task list",
+							" /tw \u00b7 /team dm <name> <msg> \u00b7 /team task list",
 						);
 				lines.push(truncateToWidth(hints, width));
 

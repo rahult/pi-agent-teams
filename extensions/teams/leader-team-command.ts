@@ -87,7 +87,7 @@ export async function handleTeamCommand(opts: {
 	getTracker: () => ActivityTracker;
 	getTasks: () => TeamTask[];
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 	hideWidget: () => void;
 	restoreWidget: () => void;
 	getTaskListId: () => string | null;
@@ -114,7 +114,7 @@ export async function handleTeamCommand(opts: {
 		getTracker,
 		getTasks,
 		refreshTasks,
-		renderWidget,
+		renderStatus,
 		hideWidget,
 		restoreWidget,
 		getTaskListId,
@@ -156,7 +156,7 @@ export async function handleTeamCommand(opts: {
 				getTracker,
 				style,
 				refreshTasks,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -194,7 +194,7 @@ export async function handleTeamCommand(opts: {
 				setStyle,
 				setTaskListId,
 				refreshTasks,
-				renderWidget,
+				renderStatus,
 				restoreWidget,
 			});
 		},
@@ -208,7 +208,7 @@ export async function handleTeamCommand(opts: {
 				setActiveTeamId,
 				setTaskListId,
 				refreshTasks,
-				renderWidget,
+				renderStatus,
 				restoreWidget,
 			});
 		},
@@ -237,7 +237,7 @@ export async function handleTeamCommand(opts: {
 				teammates,
 				refreshTasks,
 				getTasks,
-				renderWidget,
+				renderStatus,
 				style,
 			});
 		},
@@ -256,7 +256,7 @@ export async function handleTeamCommand(opts: {
 				refreshTasks,
 				getTasks,
 				style,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -266,7 +266,7 @@ export async function handleTeamCommand(opts: {
 				rest,
 				getDelegateMode,
 				setDelegateMode,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -284,7 +284,7 @@ export async function handleTeamCommand(opts: {
 				stopAllTeammates,
 				refreshTasks,
 				getTasks,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -314,7 +314,7 @@ export async function handleTeamCommand(opts: {
 				getStyle,
 				setStyle,
 				refreshTasks,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -328,7 +328,7 @@ export async function handleTeamCommand(opts: {
 				rest,
 				teammates,
 				style,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -338,7 +338,7 @@ export async function handleTeamCommand(opts: {
 				rest,
 				teammates,
 				style,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -352,7 +352,7 @@ export async function handleTeamCommand(opts: {
 				style,
 				refreshTasks,
 				getTasks,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -366,7 +366,7 @@ export async function handleTeamCommand(opts: {
 				style,
 				taskListId,
 				refreshTasks,
-				renderWidget,
+				renderStatus,
 			});
 		},
 
@@ -405,7 +405,7 @@ export async function handleTeamCommand(opts: {
 				setTaskListId,
 				getTasks,
 				refreshTasks,
-				renderWidget,
+				renderStatus,
 			});
 		},
 

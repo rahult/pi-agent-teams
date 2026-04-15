@@ -170,13 +170,13 @@ export function registerTeamsTool(opts: {
 	getTracker: () => ActivityTracker;
 	getTeamConfig: () => import("./team-config.js").TeamConfig | null;
 	refreshTasks: () => Promise<void>;
-	renderWidget: () => void;
+	renderStatus: () => void;
 	hideWidget: () => void;
 	stopAllTeammates: (reason: string) => Promise<void>;
 	pendingPlanApprovals: Map<string, { requestId: string; name: string; taskId?: string }>;
 	delegationTracker?: DelegationTracker;
 }): void {
-	const { pi, teammates, spawnTeammate, getTeamId, getTaskListId, getTracker, getTeamConfig: getTeamCfg, refreshTasks, renderWidget, hideWidget, stopAllTeammates, pendingPlanApprovals, delegationTracker } = opts;
+	const { pi, teammates, spawnTeammate, getTeamId, getTaskListId, getTracker, getTeamConfig: getTeamCfg, refreshTasks, renderStatus, hideWidget, stopAllTeammates, pendingPlanApprovals, delegationTracker } = opts;
 
 	pi.registerTool({
 		name: "teams",
@@ -215,7 +215,7 @@ export function registerTeamsTool(opts: {
 
 			const refreshUi = async (): Promise<void> => {
 				await refreshTasks();
-				renderWidget();
+				renderStatus();
 			};
 
 			if (action === "task_set_status") {
@@ -482,7 +482,7 @@ export function registerTeamsTool(opts: {
 					};
 				}
 				await rpc.steer(message);
-				renderWidget();
+				renderStatus();
 				return {
 					content: [{ type: "text", text: `Steering sent to ${formatMemberDisplayName(style, name)}` }],
 					details: { action, teamId, name },
@@ -1297,7 +1297,7 @@ export function registerTeamsTool(opts: {
 				});
 			}
 
-			void refreshTasks().finally(renderWidget);
+			void refreshTasks().finally(renderStatus);
 
 			const lines: string[] = [];
 			if (spawned.length) {
